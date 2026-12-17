@@ -273,8 +273,6 @@ async fn convert_audio(
         },
     );
 
-    let srt_path = Path::new(&audio_path).with_extension("srt");
-    std::fs::write(&srt_path, &srt).map_err(|e| e.to_string())?;
     let _ = std::fs::remove_file(&wav_path);
 
     let _ = app.emit(
@@ -282,11 +280,16 @@ async fn convert_audio(
         ProgressPayload {
             stage: "done".into(),
             percent: 100.0,
-            message: format!("SRT guardado en {}", srt_path.display()),
+            message: "Transcripción lista. Elige dónde guardar el SRT…".into(),
         },
     );
 
-    Ok(srt_path.to_string_lossy().to_string())
+    Ok(srt)
+}
+
+#[tauri::command]
+fn save_srt(path: String, content: String) -> Result<(), String> {
+    std::fs::write(&path, content).map_err(|e| e.to_string())
 }
 
 pub fn run() {
@@ -299,7 +302,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             select_audio,
             select_model,
-            convert_audio
+            convert_audio,
+            save_srt
         ])
         .run(tauri::generate_context!())
         .expect("error al iniciar la aplicación");

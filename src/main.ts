@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { open } from "@tauri-apps/plugin-dialog";
+import { open, save } from "@tauri-apps/plugin-dialog";
 import "./styles.css";
 
 interface ProgressPayload {
@@ -55,12 +55,26 @@ btnConvert.addEventListener("click", async () => {
   statusEl.textContent = "Iniciando…";
 
   try {
-    const srtPath = await invoke<string>("convert_audio", {
+    const srtContent = await invoke<string>("convert_audio", {
       audioPath,
       model,
       maxWordsPerLine: maxWords,
     });
-    statusEl.textContent = `Listo. SRT generado en: ${srtPath}`;
+
+    const baseName = audioPath.split(/[\\/]/).pop()!.replace(/\.mp3$/i, "");
+    const savePath = await save({
+      title: "Guardar subtítulos como",
+      defaultPath: `${baseName}.srt`,
+      filters: [{ name: "Subtítulos", extensions: ["srt"] }],
+    });
+
+    if (!savePath) {
+      statusEl.textContent = "Guardado cancelado. La transcripción no se ha escrito.";
+      return;
+    }
+
+    await invoke("save_srt", { path: savePath, content: srtContent });
+    statusEl.textContent = `Listo. SRT guardado en: ${savePath}`;
   } catch (err) {
     statusEl.textContent = `Error: ${String(err)}`;
   } finally {
