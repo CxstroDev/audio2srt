@@ -12,6 +12,7 @@ interface ProgressPayload {
 const audioPathInput = document.getElementById("audio-path") as HTMLInputElement;
 const btnAudio = document.getElementById("btn-audio") as HTMLButtonElement;
 const modelSelect = document.getElementById("model") as HTMLSelectElement;
+const maxWordsInput = document.getElementById("max-words") as HTMLInputElement;
 const btnConvert = document.getElementById("btn-convert") as HTMLButtonElement;
 const statusEl = document.getElementById("status") as HTMLParagraphElement;
 const progressBar = document.getElementById("progress-bar") as HTMLDivElement;
@@ -43,16 +44,22 @@ modelSelect.addEventListener("change", async () => {
 btnConvert.addEventListener("click", async () => {
   const audioPath = audioPathInput.value;
   const model = modelSelect.value;
+  const maxWords = Math.max(0, parseInt(maxWordsInput.value, 10) || 0);
   if (!audioPath) return;
 
   btnConvert.disabled = true;
   btnAudio.disabled = true;
   modelSelect.disabled = true;
+  maxWordsInput.disabled = true;
   progressBar.style.width = "0%";
   statusEl.textContent = "Iniciando…";
 
   try {
-    const srtPath = await invoke<string>("convert_audio", { audioPath, model });
+    const srtPath = await invoke<string>("convert_audio", {
+      audioPath,
+      model,
+      maxWordsPerLine: maxWords,
+    });
     statusEl.textContent = `Listo. SRT generado en: ${srtPath}`;
   } catch (err) {
     statusEl.textContent = `Error: ${String(err)}`;
@@ -60,6 +67,7 @@ btnConvert.addEventListener("click", async () => {
     btnConvert.disabled = false;
     btnAudio.disabled = false;
     modelSelect.disabled = false;
+    maxWordsInput.disabled = false;
   }
 });
 

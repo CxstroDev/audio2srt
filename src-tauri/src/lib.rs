@@ -91,17 +91,7 @@ async fn ensure_model(app: &AppHandle, model: &str) -> Result<PathBuf, String> {
 
 fn convert_mp3_to_wav(audio_path: &str, wav_path: &Path) -> Result<(), String> {
     let status = Command::new("ffmpeg")
-        .args([
-            "-y",
-            "-i",
-            audio_path,
-            "-ar",
-            "16000",
-            "-ac",
-            "1",
-            "-c:a",
-            "pcm_s16le",
-        ])
+        .args(["-y", "-i", audio_path, "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le"])
         .arg(wav_path)
         .status()
         .map_err(|e| format!("No se pudo ejecutar ffmpeg (¿está en PATH?): {}", e))?;
@@ -133,13 +123,23 @@ fn format_ts(centiseconds: i64) -> String {
     format!("{:02}:{:02}:{:02},{:03}", h, m, s, ms)
 }
 
-fn transcribe_and_srt(wav_path: &Path, model_path: &Path) -> Result<String, String> {
+fn split_text_by_words(text: &str, max_words: usize) -> Vec<String> {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    if max_words == 0 || words.len() <= max_words {
+        return vec![text.to_string()];
+    }
+    words.chunks(max_words).map(|c| c.join(" ")).collect()
+}
+
+fn transcribe_and_srt(
+    wav_path: &Path,
+    model_path: &Path,
+    max_words_per_line: usize,
+) -> Result<String, String> {
     let samples = read_wav_as_f32(wav_path)?;
 
     let ctx = WhisperContext::new_with_params(
-        model_path
-            .to_str()
-            .ok_or("Ruta de modelo inválida")?,
+        model_path.to_str().ok_or("Ruta de modelo inválida")?,
         WhisperContextParameters::default(),
     )
     .map_err(|e| format!("Error cargando modelo: {}", e))?;
@@ -158,34 +158,48 @@ fn transcribe_and_srt(wav_path: &Path, model_path: &Path) -> Result<String, Stri
         .full(params, &samples)
         .map_err(|e| format!("Error en transcripción: {}", e))?;
 
-    // full_n_segments() devuelve c_int directamente (sin Result)
     let n = state.full_n_segments();
     let mut srt = String::new();
     let mut idx = 0;
 
     for i in 0..n {
-        // get_segment(i) devuelve Option<WhisperSegment>
-        let seg = state
-            .get_segment(i)
-            .ok_or_else(|| format!("Segmento {} no disponible", i))?;
-        let text = seg
-            .to_str()
-            .map_err(|e| e.to_string())?
-            .trim()
-            .to_string();
+        let Some(seg) = state.get_segment(i) else {
+            continue;
+        };
+        let text = seg.to_str().map_err(|e| e.to_string())?.trim().to_string();
         if text.is_empty() {
             continue;
         }
-        idx += 1;
+
         let start = seg.start_timestamp();
         let end = seg.end_timestamp();
-        srt.push_str(&format!(
-            "{}\n{} --> {}\n{}\n\n",
-            idx,
-            format_ts(start),
-            format_ts(end),
-            text
-        ));
+        let duration = (end - start).max(0);
+
+        let total_words = text.split_whitespace().count().max(1);
+        let chunks = split_text_by_words(&text, max_words_per_line);
+        let total_chunks = chunks.len();
+        let mut cumulative_words = 0usize;
+        let mut prev_ts = start;
+
+        for (ci, chunk) in chunks.iter().enumerate() {
+            let chunk_words = chunk.split_whitespace().count();
+            cumulative_words += chunk_words;
+            let next_ts = if ci == total_chunks - 1 {
+                end
+            } else {
+                start + (duration * cumulative_words as i64 / total_words as i64)
+            };
+
+            idx += 1;
+            srt.push_str(&format!(
+                "{}\n{} --> {}\n{}\n\n",
+                idx,
+                format_ts(prev_ts),
+                format_ts(next_ts),
+                chunk
+            ));
+            prev_ts = next_ts;
+        }
     }
     Ok(srt)
 }
@@ -206,6 +220,7 @@ fn select_model(model: String, state: State<AppState>) -> Result<(), String> {
 async fn convert_audio(
     audio_path: String,
     model: String,
+    max_words_per_line: usize,
     app: AppHandle,
 ) -> Result<String, String> {
     let _ = app.emit(
@@ -243,9 +258,11 @@ async fn convert_audio(
     );
     let wav_clone = wav_path.clone();
     let model_clone = model_path.clone();
-    let srt = tokio::task::spawn_blocking(move || transcribe_and_srt(&wav_clone, &model_clone))
-        .await
-        .map_err(|e| e.to_string())??;
+    let srt = tokio::task::spawn_blocking(move || {
+        transcribe_and_srt(&wav_clone, &model_clone, max_words_per_line)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
 
     let _ = app.emit(
         "progress",

@@ -1,4 +1,3 @@
-<!-- index.html (en la raíz del proyecto, no en src/) -->
 <!doctype html>
 <html lang="es">
   <head>
@@ -26,6 +25,11 @@
           <option value="medium">medium (alta precisión, ~1.5 GB)</option>
           <option value="large-v3-turbo">large-v3-turbo (~1.6 GB)</option>
         </select>
+      </section>
+
+      <section class="field">
+        <label for="max-words">Palabras por línea (0 = sin límite)</label>
+        <input id="max-words" type="number" min="0" max="100" step="1" value="12" />
       </section>
 
       <section class="field">
