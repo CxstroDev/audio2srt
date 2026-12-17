@@ -1,0 +1,44 @@
+<!-- index.html (en la raíz del proyecto, no en src/) -->
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Audio a SRT</title>
+  </head>
+  <body>
+    <main class="card">
+      <h1>MP3 → SRT</h1>
+
+      <section class="field">
+        <label>Archivo de audio</label>
+        <div class="row">
+          <input id="audio-path" type="text" readonly placeholder="Ningún archivo seleccionado" />
+          <button id="btn-audio" class="secondary">Seleccionar MP3</button>
+        </div>
+      </section>
+
+      <section class="field">
+        <label for="model">Modelo Whisper</label>
+        <select id="model">
+          <option value="base" selected>base (equilibrado, ~142 MB)</option>
+          <option value="small">small (mejor precisión, ~466 MB)</option>
+          <option value="medium">medium (alta precisión, ~1.5 GB)</option>
+          <option value="large-v3-turbo">large-v3-turbo (~1.6 GB)</option>
+        </select>
+      </section>
+
+      <section class="field">
+        <button id="btn-convert" class="primary" disabled>Convertir a SRT</button>
+      </section>
+
+      <section class="field">
+        <div class="progress-wrap">
+          <div id="progress-bar" class="progress-bar" style="width: 0%"></div>
+        </div>
+        <p id="status" class="status">Listo.</p>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
