@@ -13,6 +13,9 @@ const audioPathInput = document.getElementById("audio-path") as HTMLInputElement
 const btnAudio = document.getElementById("btn-audio") as HTMLButtonElement;
 const modelSelect = document.getElementById("model") as HTMLSelectElement;
 const maxWordsInput = document.getElementById("max-words") as HTMLInputElement;
+const scriptPathInput = document.getElementById("script-path") as HTMLInputElement;
+const btnScript = document.getElementById("btn-script") as HTMLButtonElement;
+const btnScriptClear = document.getElementById("btn-script-clear") as HTMLButtonElement;
 const btnConvert = document.getElementById("btn-convert") as HTMLButtonElement;
 const statusEl = document.getElementById("status") as HTMLParagraphElement;
 const progressBar = document.getElementById("progress-bar") as HTMLDivElement;
@@ -41,16 +44,34 @@ modelSelect.addEventListener("change", async () => {
   await invoke("select_model", { model: modelSelect.value });
 });
 
+btnScript.addEventListener("click", async () => {
+  const selected = await open({
+    multiple: false,
+    filters: [{ name: "Texto", extensions: ["txt"] }],
+  });
+  if (!selected || typeof selected !== "string") return;
+  scriptPathInput.value = selected;
+  statusEl.textContent = "Guion cargado. La transcripción usará el texto del guion.";
+});
+
+btnScriptClear.addEventListener("click", () => {
+  scriptPathInput.value = "";
+  statusEl.textContent = "Guion quitado. Se usará solo la transcripción de Whisper.";
+});
+
 btnConvert.addEventListener("click", async () => {
   const audioPath = audioPathInput.value;
   const model = modelSelect.value;
   const maxWords = Math.max(0, parseInt(maxWordsInput.value, 10) || 0);
+  const scriptPath = scriptPathInput.value || null;
   if (!audioPath) return;
 
   btnConvert.disabled = true;
   btnAudio.disabled = true;
   modelSelect.disabled = true;
   maxWordsInput.disabled = true;
+  btnScript.disabled = true;
+  btnScriptClear.disabled = true;
   progressBar.style.width = "0%";
   statusEl.textContent = "Iniciando…";
 
@@ -59,6 +80,7 @@ btnConvert.addEventListener("click", async () => {
       audioPath,
       model,
       maxWordsPerLine: maxWords,
+      scriptPath,
     });
 
     const baseName = audioPath.split(/[\\/]/).pop()!.replace(/\.mp3$/i, "");
@@ -82,6 +104,8 @@ btnConvert.addEventListener("click", async () => {
     btnAudio.disabled = false;
     modelSelect.disabled = false;
     maxWordsInput.disabled = false;
+    btnScript.disabled = false;
+    btnScriptClear.disabled = false;
   }
 });
 
